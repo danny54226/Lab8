@@ -1,7 +1,7 @@
 ---
 title: "Lab 8"
-author: ""
-date: ""
+author: "DANIEL ENRIQUEZ"
+date: "3/4/26"
 output: html_document
 ---
 
@@ -34,13 +34,58 @@ Read in the dataset lab8data_censusandEJscreen.csv
 Write a function that takes in a vector and returns the quintile group for each element in the vector. 
 
 Hint: you will want to use quantile() to find the breaks for each quintile group. The relevant probabilities will be c(0,0.2,0.4,0.6,0.8) - i.e. 20%, 40%, 60% etc. You can then use these quantiles in the findInterval() function to find which group each county falls into
+```{r}
+library(tidyr)
+Lab8_data=read.csv("lab8data_censusandEJscreen.csv")
+quin_func=function(x){
+  breaks=quantile(x,
+                  probs=c(0,0.2,0.4,0.6,0.8),
+                  na.rm=TRUE)
+  quin_group=findInterval(x,vec=breaks,all.inside = TRUE)+1
+  return(quin_group)
+}
+
+
+```
+
 
 2. Use mutate() to apply your quintile function to the two socio-economic variables (% African American and % low income) and the six environmental variables.
 
 HINT: specifying across(c(columnnames),function) within mutate allows you to apply the same function to multiple columns
+```{r}
+names(Lab8_data)
+library(dplyr)
+socio_econ= Lab8_data %>%
+  mutate(
+    across(
+      c(pct_AfAm,
+         pct_low_inc,
+         PNPL,
+         DSLPM,
+         CANCER,
+         RESP,
+        PM25,
+        OZONE),
+      quin_func
+    )
+  )
+ls()
+
+
+```
 
 
 3. Now we will make a plot examining how exposure to pollution varies with race. I have provided this plot as part of the lab materials (Plot 1). For each quintile of African American population (x axis) it plots the mean quintile of environmental exposure, for each pollutant, with the central 95% of the distribution in each race quintile.
+
+```{r}
+plot1=socio_econ %>%
+  pivot_longer(
+    cols=c(PNPL,DSLPM,CANCER,RESP,PM25,OZONE),
+    names_to ="pollutant",
+    values_to="exposure quintile"
+  )
+plot1
+```
 
 3.1 First we need to some data wrangling to get things in a format for the plot.
 
@@ -48,19 +93,82 @@ Use tidyverse operations to:
 - select the relevant columns we need: county ID and quintile of African American popualation, low-income, and the 6 pollution variables
 - use pivot_longer() to transform the data frame from one where each row is a county to one where each row is a county * pollution combination. In other words, the cols argument of pivot_longer() will be the 6 pollution variables
 - use group_by() and summarize() to calcuate the mean and standard deviation of environmental exposure for each pollutant and quintile of African American population
+```{r}
+plot1_summary=plot1 %>%
+  group_by(pct_AfAm,pollutant) %>%
+  summarize(
+    mean_exposure=mean(`exposure quintile`,na.rm=TRUE),
+    sd_exposure=sd(`exposure quintile`,na.rm=TRUE),
+    n=n(),
+    .groups= "drop"
+  )
+
+```
 
 
 3.2 Now we will use this data frame to make the plot. You will want to use geom_point(), geom_errorbar(), and facet_wrap() here. 
 
 HINT: geom_errorbar() requires a ymin and ymax aesthetic mapping. Remember that, assuming normal distribution, the central 95% of the distribution is given by ymin = mean - 1.96 X sd and ymax = mean + 1.96 X sd
+```{r}
+library(ggplot2)
+ggplot(plot1_summary,
+       aes(x=pct_AfAm,
+           y=mean_exposure))+
+  geom_point()+
+  geom_errorbar(aes(
+    ymin= mean_exposure-1.96*sd_exposure,
+    ymax=mean_exposure+1.96*sd_exposure
+  ),
+  width=0.2)+
+  facet_wrap(~pollutant)+
+  labs(
+    x="African American Population Quintile",
+    y="Mean Environmental Exposure Quintile",
+    title="Environmental Exposure by Race Quintile"
+  )+
+  theme_minimal()
+```
 
 
 3.3 Now make a very similar plot, but examine variation in environmental expsure by both race and income (Plot2 on Canvas).
 
 HINT: You should have to make only *very very minor* changes to the code you used for part 7.1 and 7.2 (this is part of the benefits of coding using tidyverse). 
+```{r}
+plot2_summary=plot1 %>%
+  group_by(pct_AfAm,
+           pct_low_inc,
+           pollutant) %>%
+  summarize(
+    mean_exposure=mean(`exposure quintile`,na.rm=TRUE),
+    sd_exposure=sd(`exposure quintile`, na.rm = TRUE),
+    n=n(),
+    .groups="drop"
+  )
+
+ggplot(plot2_summary,
+       aes(x = pct_AfAm,
+           y = mean_exposure,
+           color = factor(pct_low_inc))) +
+   geom_point() +
+  geom_errorbar(aes(
+    ymin = mean_exposure - 1.96 * sd_exposure,
+    ymax = mean_exposure + 1.96 * sd_exposure
+  ),
+  width = 0.2) +
+  facet_wrap(~ pollutant) +
+  labs(
+    x = "African American Population Quintile",
+    y = "Mean Environmental Exposure Quintile",
+    color = "Low Income Quintile",
+    title = "Environmental Exposure by Race and Income Quintile"
+  ) +
+  theme_minimal()
+```
+
 
 
 3. What preliminary conclusions might you draw from this exploratory data analysis about the correlation between race, class and environmental exposure acrosso the US?
+#There is a positive correlation between race and environmental exposure, as well as between low income and exposure.This is unequivical evidence that an African American is more likely to be exposed to environmental hardship and if a person is of low income, theyre environmental exposure is significantly increased. 
 
 STRETCH GOAL: Not for credit, but if you want to challenge yourself to use nesting, tidyr, broom, map etc.
 
