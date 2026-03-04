@@ -2,7 +2,9 @@
 title: "Lab 8"
 author: "DANIEL ENRIQUEZ"
 date: "3/4/26"
-output: html_document
+output:
+  pdf_document: default
+  html_document: default
 ---
 
 ```{r setup, include=FALSE}
